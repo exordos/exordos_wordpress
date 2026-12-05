@@ -1,0 +1,312 @@
+name: wordpress
+tags:
+- user
+description: 'Self-hosted publishing platform and CMS: write posts, pages and media in a web admin; publishes a site with a JSON REST API.'
+schema_version: 1
+version: "{{ version }}"
+api_version: v1
+requirements:
+  core:
+    from_version: 0.0.0
+imports:
+  var_default_cores:
+    element: $core
+    kind: resource
+    link: $core.vs.variables.$default_cores
+  var_default_ram:
+    element: $core
+    kind: resource
+    link: $core.vs.variables.$default_ram
+  core_lb:
+    element: $core
+    kind: resource
+    link: $core.network.lb.$core_lb
+resources:
+  $core.compute.nodes:
+    wordpress_node:
+      name: wordpress
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      cores: $wordpress.imports.$var_default_cores:value
+      ram: $wordpress.imports.$var_default_ram:value
+      disk_spec:
+        kind: disks
+        disks:
+        - size: 10
+          image: "{{ images.wordpress }}"
+          label: root
+        - size: $core.vs.variables.$wordpress_data_disk_size:value
+          label: data
+  $core.vs.variables:
+    wordpress_realm_ingress_ipv4:
+      name: wordpress_realm_ingress_ipv4
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      setter:
+        kind: selector
+        selector_strategy: latest
+    wordpress_realm_public_scheme:
+      name: wordpress_realm_public_scheme
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      setter:
+        kind: selector
+        selector_strategy: latest
+    wordpress_data_disk_size:
+      name: wordpress_data_disk_size
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      setter:
+        kind: selector
+        selector_strategy: latest
+  $core.vs.values:
+    wordpress_realm_ingress_ipv4:
+      name: wordpress_realm_ingress_ipv4
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      variable: $core.vs.variables.$wordpress_realm_ingress_ipv4:uuid
+      value: 10.20.0.2
+    wordpress_realm_public_scheme:
+      name: wordpress_realm_public_scheme
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      variable: $core.vs.variables.$wordpress_realm_public_scheme:uuid
+      value: https
+    wordpress_data_disk_size:
+      name: wordpress data disk size
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      value: 10
+      variable: $core.vs.variables.$wordpress_data_disk_size:uuid
+  $core.config.configs:
+    wordpress_env:
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      path: /etc/wordpress/wordpress.env
+      target:
+        kind: node
+        node: $core.compute.nodes.$wordpress_node:uuid
+      on_change:
+        kind: shell
+        command: systemctl restart 'exordos_srv_wordpress-*'
+      body:
+        kind: text
+        content: |
+          f"
+          # External domain for the site; null means no external domain.
+          # domain: the deployer's own domain - none yet; the address the realm publishes the application at is EXORDOS_PUBLIC_URL.
+          # Site address (WP_HOME). Defaults to the address the realm publishes (EXORDOS_PUBLIC_URL).
+          # WP_HOME: unset by default - images/render-wp-config.php falls back to EXORDOS_PUBLIC_URL; set it only to override.
+          # WordPress debug mode (true/false).
+          WP_DEBUG=false
+          # WordPress core address (WP_SITEURL). Defaults to the address the realm publishes (EXORDOS_PUBLIC_URL).
+          # WP_SITEURL: unset by default - images/render-wp-config.php falls back to WP_HOME, then EXORDOS_PUBLIC_URL; set it only to override.
+          # Initial administrator user name created by the first-boot installer.
+          WP_ADMIN_USER=admin
+          # AI feature surface (true/false). Off: no provider plugin ships.
+          WP_AI_SUPPORT=false
+          # Site title (weblog_title), used only by the first-boot installer.
+          WP_SITE_TITLE='WordPress Site'
+          # Initial administrator email, set by the first-boot installer.
+          WP_ADMIN_EMAIL=admin@example.com
+          # Disable request-triggered WP-Cron (true) when an external scheduler hits wp-cron.php instead.
+          # DISABLE_WP_CRON: unset by default - request-triggered cron runs; set it to true only with an external scheduler.
+          # Force HTTPS for admin and logins (true/false); the realm terminates TLS.
+          FORCE_SSL_ADMIN=true
+          # Disallow editing plugin/theme files in the admin (true/false).
+          DISALLOW_FILE_EDIT=true
+          # Allow core automatic updates (true/false). Off: the image is replaced by element updates.
+          WP_AUTO_UPDATE_CORE=false
+          # Environment type: local, development, staging or production.
+          WP_ENVIRONMENT_TYPE=production
+          # Switched off (the plan's dependencies): wordpress.org update checks, news feeds and package
+          # downloads, and third-party oEmbed lookups - every outbound wp_remote_* call.
+          # (WP_AUTO_UPDATE_CORE=false is set above.)
+          WP_HTTP_BLOCK_EXTERNAL=true
+          # Switched off (the plan's dependencies): AI provider APIs (OpenAI, Anthropic, Google) for the bundled AI Client.
+          WP_AI_SUPPORT=false
+          # Switched off (the plan's dependencies): Akismet spam filtering (wordpress.com API).
+          # WPCOM_API_KEY: left unset - off without it.
+          DB_HOST='127.0.0.1'
+          DB_NAME='app'
+          DB_PORT='3306'
+          DB_USER='app'
+          DB_PASSWORD='{$core.secret.passwords.$wordpress_mysql_password:value}'
+          AUTH_KEY='{$core.secret.passwords.$wordpress_secret_auth_key:value}'
+          AUTH_SALT='{$core.secret.passwords.$wordpress_secret_auth_salt:value}'
+          NONCE_KEY='{$core.secret.passwords.$wordpress_secret_nonce_key:value}'
+          NONCE_SALT='{$core.secret.passwords.$wordpress_secret_nonce_salt:value}'
+          LOGGED_IN_KEY='{$core.secret.passwords.$wordpress_secret_logged_in_key:value}'
+          LOGGED_IN_SALT='{$core.secret.passwords.$wordpress_secret_logged_in_salt:value}'
+          SECURE_AUTH_KEY='{$core.secret.passwords.$wordpress_secret_secure_auth_key:value}'
+          SECURE_AUTH_SALT='{$core.secret.passwords.$wordpress_secret_secure_auth_salt:value}'
+          WP_ADMIN_PASSWORD='{$core.secret.passwords.$wordpress_secret_wp_admin_password:value}'
+          # The address users open the application at, as the realm publishes it: its base URL, allowed hosts and origins.
+          EXORDOS_PUBLIC_URL='{$core.vs.variables.$wordpress_realm_public_scheme:value}://{$core.dns.domains.records.$wordpress_dns:full_name}'
+          "
+    wordpress_mysql_sql:
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      path: /etc/mysql/elementizer.sql
+      target:
+        kind: node
+        node: $core.compute.nodes.$wordpress_node:uuid
+      owner: root
+      group: root
+      mode: '0600'
+      on_change:
+        kind: shell
+        command: if systemctl is-active --quiet mariadb; then mariadb < /etc/mysql/elementizer.sql; fi
+      body:
+        kind: text
+        content: |
+          f"
+          CREATE DATABASE IF NOT EXISTS app;
+          CREATE USER IF NOT EXISTS 'app'@'localhost' IDENTIFIED BY '{$core.secret.passwords.$wordpress_mysql_password:value}';
+          CREATE USER IF NOT EXISTS 'app'@'127.0.0.1' IDENTIFIED BY '{$core.secret.passwords.$wordpress_mysql_password:value}';
+          ALTER USER 'app'@'localhost' IDENTIFIED BY '{$core.secret.passwords.$wordpress_mysql_password:value}';
+          ALTER USER 'app'@'127.0.0.1' IDENTIFIED BY '{$core.secret.passwords.$wordpress_mysql_password:value}';
+          GRANT ALL PRIVILEGES ON app.* TO 'app'@'localhost', 'app'@'127.0.0.1';
+          "
+  $core.em.services:
+    wordpress_php_fpm:
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      name: wordpress-php-fpm
+      path: /opt/wordpress/exordos/images/run.sh . php-fpm -F -y /etc/exordos-php/php-fpm.conf
+      user: root
+      target:
+        kind: node
+        node: $core.compute.nodes.$wordpress_node:uuid
+      service_type:
+        kind: simple
+        count: 1
+      target_status: enabled
+    wordpress_nginx:
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      name: wordpress-nginx
+      path: /opt/wordpress/exordos/images/run.sh . nginx -c /etc/exordos-php/nginx.conf
+      user: root
+      target:
+        kind: node
+        node: $core.compute.nodes.$wordpress_node:uuid
+      service_type:
+        kind: simple
+        count: 1
+      target_status: enabled
+  $wordpress.imports.$core_lb.backend_pools:
+    wordpress_ui_pool:
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      parent: $wordpress.imports.$core_lb:uuid
+      endpoints:
+      - kind: host
+        host: $core.compute.nodes.$wordpress_node:default_network:ipv4
+        port: 8080
+        weight: 1
+  $core.dns.domains.records:
+    wordpress_dns:
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      domain: b8617d7e-7ad0-4bd3-9cf4-4ee2b7a886b8
+      type: A
+      record:
+        kind: A
+        name: wordpress
+        address: $core.vs.variables.$wordpress_realm_ingress_ipv4:value
+  $wordpress.imports.$core_lb.vhosts:
+    wordpress_http:
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      parent: $wordpress.imports.$core_lb:uuid
+      domains:
+      - $core.dns.domains.records.$wordpress_dns:full_name
+      protocol: http
+      port: 80
+  $core.network.lb.$core_lb.vhosts.$wordpress_http.routes:
+    wordpress_ui_route:
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      parent: $core.network.lb.$core_lb.vhosts.$wordpress_http:uuid
+      condition:
+        kind: prefix
+        value: /
+        allowed_ips:
+        - 0.0.0.0/0
+        actions:
+        - kind: backend
+          pool: $core.network.lb.$core_lb.backend_pools.$wordpress_ui_pool:uuid
+          protocol:
+            kind: http
+        modifiers:
+        - kind: auto_header
+          headers:
+          - Host
+          - X-Forwarded-For
+          - X-Forwarded-Port
+          - X-Forwarded-Proto
+          - X-Forwarded-Prefix
+  $core.secret.passwords:
+    wordpress_mysql_password:
+      name: wordpress_mysql_password
+      description: wordpress mariadb password
+      constructor:
+        kind: plain
+      method: AUTO_HEX
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+    wordpress_secret_auth_key:
+      name: wordpress_secret_auth_key
+      description: wordpress AUTH_KEY
+      constructor:
+        kind: plain
+      method: AUTO_HEX
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+    wordpress_secret_auth_salt:
+      name: wordpress_secret_auth_salt
+      description: wordpress AUTH_SALT
+      constructor:
+        kind: plain
+      method: AUTO_HEX
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+    wordpress_secret_nonce_key:
+      name: wordpress_secret_nonce_key
+      description: wordpress NONCE_KEY
+      constructor:
+        kind: plain
+      method: AUTO_HEX
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+    wordpress_secret_nonce_salt:
+      name: wordpress_secret_nonce_salt
+      description: wordpress NONCE_SALT
+      constructor:
+        kind: plain
+      method: AUTO_HEX
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+    wordpress_secret_logged_in_key:
+      name: wordpress_secret_logged_in_key
+      description: wordpress LOGGED_IN_KEY
+      constructor:
+        kind: plain
+      method: AUTO_HEX
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+    wordpress_secret_logged_in_salt:
+      name: wordpress_secret_logged_in_salt
+      description: wordpress LOGGED_IN_SALT
+      constructor:
+        kind: plain
+      method: AUTO_HEX
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+    wordpress_secret_secure_auth_key:
+      name: wordpress_secret_secure_auth_key
+      description: wordpress SECURE_AUTH_KEY
+      constructor:
+        kind: plain
+      method: AUTO_HEX
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+    wordpress_secret_secure_auth_salt:
+      name: wordpress_secret_secure_auth_salt
+      description: wordpress SECURE_AUTH_SALT
+      constructor:
+        kind: plain
+      method: AUTO_HEX
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+    wordpress_secret_wp_admin_password:
+      name: wordpress_secret_wp_admin_password
+      description: wordpress WP_ADMIN_PASSWORD
+      constructor:
+        kind: plain
+      method: AUTO_HEX
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+exports:
+  var_wordpress_realm_ingress_ipv4:
+    link: $core.vs.variables.$wordpress_realm_ingress_ipv4
+  var_wordpress_realm_public_scheme:
+    link: $core.vs.variables.$wordpress_realm_public_scheme
+  elementizer_publication_pool_wordpress_ui_pool:
+    link: $core.network.lb.$core_lb.backend_pools.$wordpress_ui_pool

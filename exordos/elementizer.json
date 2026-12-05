@@ -1,0 +1,341 @@
+{
+  "format": 1,
+  "element_name": "wordpress",
+  "element_version": "7.1.4",
+  "plan": {
+    "element_description": "Self-hosted publishing platform and CMS: write posts, pages and media in a web admin; publishes a site with a JSON REST API.",
+    "source_path": ".",
+    "variables": {
+      "domain": {
+        "secret": false,
+        "default": null,
+        "description": "External domain for the site; null means no external domain."
+      },
+      "WP_HOME": {
+        "secret": false,
+        "default": null,
+        "description": "Site address (WP_HOME). Defaults to the address the realm publishes (EXORDOS_PUBLIC_URL)."
+      },
+      "AUTH_KEY": {
+        "secret": true,
+        "default": null,
+        "description": "WordPress auth key (one of the eight required salts/keys)."
+      },
+      "WP_DEBUG": {
+        "secret": false,
+        "default": "false",
+        "description": "WordPress debug mode (true/false)."
+      },
+      "AUTH_SALT": {
+        "secret": true,
+        "default": null,
+        "description": "WordPress auth salt."
+      },
+      "NONCE_KEY": {
+        "secret": true,
+        "default": null,
+        "description": "WordPress nonce key."
+      },
+      "NONCE_SALT": {
+        "secret": true,
+        "default": null,
+        "description": "WordPress nonce salt."
+      },
+      "WP_SITEURL": {
+        "secret": false,
+        "default": null,
+        "description": "WordPress core address (WP_SITEURL). Defaults to the address the realm publishes (EXORDOS_PUBLIC_URL)."
+      },
+      "LOGGED_IN_KEY": {
+        "secret": true,
+        "default": null,
+        "description": "WordPress logged-in key."
+      },
+      "WP_ADMIN_USER": {
+        "secret": false,
+        "default": "admin",
+        "description": "Initial administrator user name created by the first-boot installer."
+      },
+      "WP_AI_SUPPORT": {
+        "secret": false,
+        "default": "false",
+        "description": "AI feature surface (true/false). Off: no provider plugin ships."
+      },
+      "WP_SITE_TITLE": {
+        "secret": false,
+        "default": "WordPress Site",
+        "description": "Site title (weblog_title), used only by the first-boot installer."
+      },
+      "LOGGED_IN_SALT": {
+        "secret": true,
+        "default": null,
+        "description": "WordPress logged-in salt."
+      },
+      "WP_ADMIN_EMAIL": {
+        "secret": false,
+        "default": "admin@example.com",
+        "description": "Initial administrator email, set by the first-boot installer."
+      },
+      "DISABLE_WP_CRON": {
+        "secret": false,
+        "default": null,
+        "description": "Disable request-triggered WP-Cron (true) when an external scheduler hits wp-cron.php instead."
+      },
+      "FORCE_SSL_ADMIN": {
+        "secret": false,
+        "default": "true",
+        "description": "Force HTTPS for admin and logins (true/false); the realm terminates TLS."
+      },
+      "SECURE_AUTH_KEY": {
+        "secret": true,
+        "default": null,
+        "description": "WordPress secure auth key."
+      },
+      "SECURE_AUTH_SALT": {
+        "secret": true,
+        "default": null,
+        "description": "WordPress secure auth salt."
+      },
+      "WP_ADMIN_PASSWORD": {
+        "secret": true,
+        "default": null,
+        "description": "Initial administrator password, set by the first-boot installer."
+      },
+      "DISALLOW_FILE_EDIT": {
+        "secret": false,
+        "default": "true",
+        "description": "Disallow editing plugin/theme files in the admin (true/false)."
+      },
+      "WP_AUTO_UPDATE_CORE": {
+        "secret": false,
+        "default": "false",
+        "description": "Allow core automatic updates (true/false). Off: the image is replaced by element updates."
+      },
+      "WP_ENVIRONMENT_TYPE": {
+        "secret": false,
+        "default": "production",
+        "description": "Environment type: local, development, staging or production."
+      }
+    },
+    "dependencies": [
+      {
+        "env": {
+          "DB_HOST": "host",
+          "DB_NAME": "database",
+          "DB_PORT": "port",
+          "DB_USER": "user",
+          "DB_PASSWORD": "password"
+        },
+        "need": "MySQL/MariaDB database",
+        "note": "Connected with mysqli (php-mysql package). WordPress reads these only as wp-config.php constants, so migrate_commands render wp-config.php from these environment values (DB_HOST as host:port). MariaDB 11.8 satisfies the recommended MariaDB 10.11+.",
+        "class": "database",
+        "disable": [],
+        "element": "",
+        "fallback": "mariadb",
+        "provides": "mysql",
+        "required": true,
+        "satisfied_by": "fallback"
+      },
+      {
+        "env": {},
+        "need": "wordpress.org update checks, news feeds and package downloads",
+        "note": "api.wordpress.org / downloads.wordpress.org traffic. The rendered wp-config.php bridges WP_HTTP_BLOCK_EXTERNAL from the environment to the constant core reads with defined().",
+        "class": "telemetry",
+        "disable": [
+          {
+            "name": "WP_AUTO_UPDATE_CORE",
+            "when": "run",
+            "value": "false"
+          },
+          {
+            "name": "WP_HTTP_BLOCK_EXTERNAL",
+            "when": "run",
+            "value": "true"
+          }
+        ],
+        "element": "",
+        "fallback": "",
+        "provides": "",
+        "required": false,
+        "satisfied_by": "disabled"
+      },
+      {
+        "env": {},
+        "need": "AI provider APIs (OpenAI, Anthropic, Google) for the bundled AI Client",
+        "note": "No provider plugin ships and no provider is registered; nothing calls out until one is installed and keyed. WP_AI_SUPPORT=false removes the AI surface.",
+        "class": "ai",
+        "disable": [
+          {
+            "name": "WP_AI_SUPPORT",
+            "when": "run",
+            "value": "false"
+          }
+        ],
+        "element": "",
+        "fallback": "",
+        "provides": "",
+        "required": false,
+        "satisfied_by": "disabled"
+      },
+      {
+        "env": {},
+        "need": "Akismet spam filtering (wordpress.com API)",
+        "note": "The Akismet plugin is not shipped; the key stays unset and the wordpress_api_key option stays empty.",
+        "class": "other",
+        "disable": [
+          {
+            "name": "WPCOM_API_KEY",
+            "when": "run",
+            "value": null
+          }
+        ],
+        "element": "",
+        "fallback": "",
+        "provides": "",
+        "required": false,
+        "satisfied_by": "disabled"
+      },
+      {
+        "env": {},
+        "need": "Third-party oEmbed providers for media embeds",
+        "note": "Outbound HTTP is blocked by WP_HTTP_BLOCK_EXTERNAL (also set for the update-check dependency); embeds fall back to browser-side rendering.",
+        "class": "other",
+        "disable": [
+          {
+            "name": "WP_HTTP_BLOCK_EXTERNAL",
+            "when": "run",
+            "value": "true"
+          }
+        ],
+        "element": "",
+        "fallback": "",
+        "provides": "",
+        "required": false,
+        "satisfied_by": "disabled"
+      }
+    ],
+    "services": [
+      {
+        "name": "php-fpm",
+        "ports": [],
+        "command": "php-fpm -F -y /etc/exordos-php/php-fpm.conf",
+        "ui_port": null,
+        "workdir": "."
+      },
+      {
+        "name": "nginx",
+        "ports": [
+          8080
+        ],
+        "command": "nginx -c /etc/exordos-php/nginx.conf",
+        "ui_port": 8080,
+        "workdir": "."
+      }
+    ],
+    "setup": {
+      "guides": [
+        "php"
+      ],
+      "runtime": "php8.3",
+      "state_dirs": [
+        {
+          "path": "/var/lib/wordpress",
+          "what": "relocated wp-content root and install marker, on the data disk",
+          "owner": "www-data:www-data"
+        },
+        {
+          "path": "/var/lib/wordpress/wp-content",
+          "what": "uploads, plugins, themes and upgrade temp (WP_CONTENT_DIR)",
+          "owner": "www-data:www-data"
+        },
+        {
+          "path": "/var/lib/wordpress/wp-content/uploads",
+          "what": "media library uploads",
+          "owner": "www-data:www-data"
+        }
+      ],
+      "static_root": "",
+      "build_runtimes": [],
+      "data_disk_size": 10,
+      "system_packages": [
+        "php-mysql",
+        "php-gd",
+        "php-exif"
+      ],
+      "install_commands": [
+        "mkdir -p /etc/exordos-php && cp exordos/php/php-fpm.conf exordos/php/nginx.conf /etc/exordos-php/"
+      ],
+      "migrate_commands": [
+        "mkdir -p /var/lib/wordpress/wp-content/uploads /var/lib/wordpress/wp-content/upgrade /var/lib/wordpress/wp-content/plugins /var/lib/wordpress/wp-content/themes",
+        "cp -rn wp-content/themes/. /var/lib/wordpress/wp-content/themes/",
+        "chown -R www-data:www-data /var/lib/wordpress",
+        "[ -f /var/lib/wordpress/.installed ] || { php -r '$_GET[\"step\"]=\"2\"; $_POST=array(\"weblog_title\"=>getenv(\"WP_SITE_TITLE\") ?: \"WordPress Site\", \"user_name\"=>getenv(\"WP_ADMIN_USER\") ?: \"admin\", \"admin_password\"=>getenv(\"WP_ADMIN_PASSWORD\"), \"admin_password2\"=>getenv(\"WP_ADMIN_PASSWORD\"), \"admin_email\"=>getenv(\"WP_ADMIN_EMAIL\") ?: \"admin@example.com\", \"blog_public\"=>1, \"language\"=>\"en_US\"); require getcwd().\"/wp-admin/install.php\";' && touch /var/lib/wordpress/.installed; }"
+      ]
+    }
+  },
+  "fingerprint": {
+    "files": {
+      "wp-content/themes/twentynineteen/package-lock.json": "5bd1bc51e235c08006a5a38478e1cbc7324912409d485de59181bff9d8881c6a",
+      "wp-content/themes/twentynineteen/package.json": "1e08812fee82af599db18c054d47485fbe86ba99f775514e208bb12db4f0010f",
+      "wp-content/themes/twentytwenty/package-lock.json": "0b976a7a76eae210383f34a1fac582271c636084979657d8d8a721c429ae305c",
+      "wp-content/themes/twentytwenty/package.json": "f193bef4e32afa2355ba2cb42a5fa63c222bcba0365583aac6d5fef3956cf59c",
+      "wp-content/themes/twentytwentyfive/package-lock.json": "608110aa82e03301f6df2db16ac7b4d78549a95a28c97888257f3fb56315470d",
+      "wp-content/themes/twentytwentyfive/package.json": "dcfcfe70a9ac4da8c894eb48f1806fe6b053363093112331c51217180daf28b8",
+      "wp-content/themes/twentytwentyone/package-lock.json": "4d2f14c76ae54127ad00672df12cb79b16a691405a80be0bdcf46157f839e0d3",
+      "wp-content/themes/twentytwentyone/package.json": "3207693497d9cc20aa34892a95d3b799a344db12e89e7354da1af42b4ad53613",
+      "wp-content/themes/twentytwentytwo/package-lock.json": "f5ba585e7bc3b3d14aaa2af91a0a4aa672e4dd8d11fa81b74847d29591d1a4da",
+      "wp-content/themes/twentytwentytwo/package.json": "7dcb73923731971210adbdaef9dadbb6aef6b9888aa194e8110cf108be97d18b",
+      "wp-includes/sodium_compat/composer.json": "625889e17b2de0a4813d1d57ab177183bf069d6fb9600ac0f25ca7602e74e3f0"
+    },
+    "settings": [
+      "CONTENT_TYPE",
+      "DOCUMENT_ROOT",
+      "HTTPS",
+      "HTTP_ACCEPT",
+      "HTTP_ACCEPT_ENCODING",
+      "HTTP_AUTHORIZATION",
+      "HTTP_HOST",
+      "HTTP_IF_MODIFIED_SINCE",
+      "HTTP_IF_NONE_MATCH",
+      "HTTP_ORIGIN",
+      "HTTP_REFERER",
+      "HTTP_SEC_CH_UA_MOBILE",
+      "HTTP_USER_AGENT",
+      "HTTP_X_HTTP_METHOD_OVERRIDE",
+      "HTTP_X_ORIGINAL_URL",
+      "HTTP_X_REWRITE_URL",
+      "HTTP_X_WP_NONCE",
+      "IIS_UrlRewriteModule",
+      "ORIG_PATH_INFO",
+      "PATH_INFO",
+      "PATH_TRANSLATED",
+      "PHP_AUTH_PW",
+      "PHP_AUTH_USER",
+      "PHP_SELF",
+      "QUERY_STRING",
+      "REDIRECT_HTTP_AUTHORIZATION",
+      "REMOTE_ADDR",
+      "REQUEST_METHOD",
+      "REQUEST_TIME",
+      "REQUEST_TIME_FLOAT",
+      "REQUEST_URI",
+      "SCRIPT_FILENAME",
+      "SCRIPT_NAME",
+      "SERVER_NAME",
+      "SERVER_PORT",
+      "SERVER_PROTOCOL",
+      "SERVER_SOFTWARE",
+      "WP_DIRECT_UPDATE_HTTPS_URL",
+      "WP_DIRECT_UPDATE_PHP_URL",
+      "WP_ENVIRONMENT_TYPE",
+      "WP_UPDATE_HTTPS_URL",
+      "WP_UPDATE_PHP_URL",
+      "argv"
+    ],
+    "settings_classes": []
+  },
+  "source": {
+    "url": "https://github.com/WordPress/WordPress/archive/refs/tags/7.1.4.tar.gz",
+    "ref": ""
+  }
+}
