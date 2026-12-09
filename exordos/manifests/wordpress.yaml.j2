@@ -7,7 +7,9 @@ version: "{{ version }}"
 api_version: v1
 requirements:
   core:
-    from_version: 0.0.0
+    from_version: "0.6.8"
+  ecosystem_realm:
+    from_version: "0.6.8"
 imports:
   var_default_cores:
     element: $core
@@ -21,6 +23,10 @@ imports:
     element: $core
     kind: resource
     link: $core.network.lb.$core_lb
+  var_realm_ingress_ipv4:
+    element: $ecosystem_realm
+    kind: resource
+    link: $core.vs.variables.$realm_ingress_ipv4
 resources:
   $core.compute.nodes:
     wordpress_node:
@@ -37,6 +43,13 @@ resources:
         - size: $core.vs.variables.$wordpress_data_disk_size:value
           label: data
   $core.vs.variables:
+    wordpress_realm_public_record:
+      name: wordpress_realm_public_record
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      setter:
+        kind: selector
+        selector_strategy: latest
+      tags: [user]
     wordpress_realm_ingress_ipv4:
       name: wordpress_realm_ingress_ipv4
       project_id: 12345678-c625-4fee-81d5-f691897b8142
@@ -56,11 +69,16 @@ resources:
         kind: selector
         selector_strategy: latest
   $core.vs.values:
+    wordpress_realm_public_record:
+      name: wordpress_realm_public_record
+      project_id: 12345678-c625-4fee-81d5-f691897b8142
+      variable: $core.vs.variables.$wordpress_realm_public_record:uuid
+      value: wordpress
     wordpress_realm_ingress_ipv4:
       name: wordpress_realm_ingress_ipv4
       project_id: 12345678-c625-4fee-81d5-f691897b8142
       variable: $core.vs.variables.$wordpress_realm_ingress_ipv4:uuid
-      value: 10.20.0.2
+      value: $wordpress.imports.$var_realm_ingress_ipv4:value
     wordpress_realm_public_scheme:
       name: wordpress_realm_public_scheme
       project_id: 12345678-c625-4fee-81d5-f691897b8142
@@ -200,7 +218,7 @@ resources:
       type: A
       record:
         kind: A
-        name: wordpress
+        name: $core.vs.variables.$wordpress_realm_public_record:value
         address: $core.vs.variables.$wordpress_realm_ingress_ipv4:value
   $wordpress.imports.$core_lb.vhosts:
     wordpress_http:
@@ -304,6 +322,8 @@ resources:
       method: AUTO_HEX
       project_id: 12345678-c625-4fee-81d5-f691897b8142
 exports:
+  var_wordpress_realm_public_record:
+    link: $core.vs.variables.$wordpress_realm_public_record
   var_wordpress_realm_ingress_ipv4:
     link: $core.vs.variables.$wordpress_realm_ingress_ipv4
   var_wordpress_realm_public_scheme:
